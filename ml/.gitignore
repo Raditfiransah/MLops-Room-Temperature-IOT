@@ -44,3 +44,9 @@ Thumbs.db
 .pytest_cache/
 .coverage
 htmlcov/
+
+# ZenML
+.zen/
+
+# Local plot outputs (managed locally, not tracked)
+outputs/

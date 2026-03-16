@@ -1,21 +1,24 @@
 """Step: Load data (ingest)."""
 
 import pandas as pd
+from zenml import step
+from configs.config_model import PipelineConfig
 
 try:
     # Integrasi dengan Supabase fetcher
-    from script.fetch_supabase import fetch_data as fetch_from_supabase
+    from scripts.fetch_supabase import fetch_data as fetch_from_supabase
 except Exception:
     fetch_from_supabase = None
 
 
-def load_data(config):
+@step
+def load_data(config: PipelineConfig) -> pd.DataFrame:
     """Fetch from Supabase (if possible), then load CSV and preprocess."""
     print("\n" + "=" * 70)
     print("📥 STEP: INGEST DATA")
     print("=" * 70)
 
-    data_path = config["data_path"]
+    data_path = config.data_path
     if hasattr(data_path, "as_posix"):
         data_path = str(data_path)
 
@@ -41,11 +44,12 @@ def load_data(config):
     df = df.resample("10min").mean().ffill()
     print(f"✓ Resampled to 10-min intervals: {len(df)} rows")
 
-    cols = [config["target"]] + config["exog_features"]
+    cols = [config.target] + config.exog_features
     df = df[cols]
 
     print(f"✓ Columns: {list(df.columns)}")
     print(f"✓ Date range: {df.index.min()} to {df.index.max()}")
     print(f"✓ Missing values: {df.isnull().sum().sum()}")
+    print(f"✓ Successfully loaded {len(df)} rows of data.")
 
     return df

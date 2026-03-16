@@ -1,5 +1,6 @@
-# Temperature Forecasting Pipeline - dependencies
+# Temperature Forecasting Pipeline
 
+# Core ML
 pandas>=1.5.0
 numpy>=1.21.0
 scikit-learn>=1.0.0
@@ -7,6 +8,14 @@ xgboost>=1.7.0
 optuna>=3.0.0
 matplotlib>=3.5.0
 seaborn>=0.12.0
-joblib>=1.1.0
-mlflow>=2.0.0
 pyyaml>=6.0
+bcrypt
+pydantic>=2.0.0
+
+# MLOps
+zenml>=0.60.0
+mlflow>=2.0.0
+
+# Data source
+supabase>=1.0.0
+python-dotenv>=1.0.0

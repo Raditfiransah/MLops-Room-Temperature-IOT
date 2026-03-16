@@ -1,10 +1,20 @@
 """Step: Evaluate model."""
 
+from typing import Dict, Tuple
+
 import numpy as np
+import pandas as pd
 from sklearn.metrics import mean_absolute_error, mean_squared_error
+from xgboost import XGBRegressor
+from zenml import step
 
 
-def evaluate_model(model, X_test, y_test):
+@step
+def evaluate_model(
+    model: XGBRegressor,
+    X_test: pd.DataFrame,
+    y_test: pd.Series,
+) -> Tuple[Dict, np.ndarray]:
     """Calculate test metrics (MAE, RMSE, MAPE)."""
     print("\n" + "=" * 70)
     print("📊 STEP: EVALUATE MODEL")

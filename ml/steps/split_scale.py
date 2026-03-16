@@ -1,16 +1,40 @@
 """Step: Split & scale."""
 
+from typing import List, Tuple
+
 import pandas as pd
 from sklearn.preprocessing import MinMaxScaler
+from zenml import step
+
+from configs.config_model import PipelineConfig
 
 
-def split_and_scale(feat, feature_cols, config):
-    """Chronological train/test split + MinMaxScaler."""
+@step
+def split_and_scale(
+    feat: pd.DataFrame,
+    feature_cols: List[str],
+    config: PipelineConfig,
+) -> Tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series, MinMaxScaler]:
+    """Chronological train/test split + MinMaxScaler.
+
+    Args:
+        feat: Feature dataframe from create_features step.
+        feature_cols: List of feature column names.
+        config: Pipeline configuration.
+
+    Returns:
+        Tuple containing:
+            - X_train: Scaled training features
+            - X_test: Scaled test features
+            - y_train: Training target
+            - y_test: Test target
+            - scaler: Fitted MinMaxScaler
+    """
     print("\n" + "=" * 70)
     print("✂️  STEP: SPLIT & SCALE")
     print("=" * 70)
 
-    split_idx = int(len(feat) * (1 - config["test_size"]))
+    split_idx = int(len(feat) * (1 - config.test_size))
     train = feat.iloc[:split_idx]
     test = feat.iloc[split_idx:]
 

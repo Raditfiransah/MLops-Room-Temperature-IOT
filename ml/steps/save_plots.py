@@ -1,19 +1,29 @@
 """Step: Save plots."""
 
 from pathlib import Path
+from typing import List, Tuple
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import seaborn as sns
+from xgboost import XGBRegressor
+from zenml import step
 
 
-def save_plots(model, y_test, predictions, feature_cols, output_dir):
+@step
+def save_plots(
+    model: XGBRegressor,
+    y_test: pd.Series,
+    predictions: np.ndarray,
+    feature_cols: List[str],
+) -> Tuple[str, str]:
     """Generate forecast and feature importance plots."""
     print("\n" + "=" * 70)
     print("📈 STEP: SAVE PLOTS")
     print("=" * 70)
 
-    output_dir = Path(output_dir)
+    output_dir = Path("outputs/plots")
     output_dir.mkdir(parents=True, exist_ok=True)
 
     plt.style.use("seaborn-v0_8-darkgrid")

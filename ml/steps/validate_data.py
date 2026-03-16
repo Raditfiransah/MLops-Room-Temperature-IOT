@@ -1,19 +1,20 @@
 """Step: Data validation."""
 
-import json
-from pathlib import Path
-
 import pandas as pd
+from zenml import step
+
+from configs.config_model import PipelineConfig
 
 
-def validate_data(df, config):
+@step
+def validate_data(df: pd.DataFrame, config: PipelineConfig) -> pd.DataFrame:
     """Run data quality checks: schema, timestamps, gaps, missing values, ranges, outliers."""
     print("\n" + "=" * 70)
     print("🧪 DATA VALIDATION")
     print("=" * 70)
 
     issues = []
-    required_cols = [config["target"]] + config["exog_features"]
+    required_cols = [config.target] + config.exog_features
     missing_cols = [c for c in required_cols if c not in df.columns]
     extra_cols = [c for c in df.columns if c not in required_cols]
 
@@ -52,8 +53,9 @@ def validate_data(df, config):
     if missing_total > 0:
         issues.append(f"Total missing values: {missing_total}")
 
-    value_ranges = config.get("value_ranges", {}) or {}
-    for col, rng in value_ranges.items():
+    # Convert ValueRanges to dict for iteration
+    value_ranges_dict = config.value_ranges.model_dump() if config.value_ranges else {}
+    for col, rng in value_ranges_dict.items():
         if col in df.columns:
             vmin, vmax = rng[0], rng[1]
             mask = (df[col] < vmin) | (df[col] > vmax)
@@ -82,9 +84,14 @@ def validate_data(df, config):
         raise ValueError("Data validation failed. See messages above.")
     print("✓ Data validation passed.")
 
+    return df
+
 
 def validate_feature_consistency(feature_cols, output_dir):
     """Compare current features with metadata (train vs inference consistency)."""
+    import json
+    from pathlib import Path
+
     output_dir = Path(output_dir)
     metadata_path = output_dir / "metadata.json"
 
