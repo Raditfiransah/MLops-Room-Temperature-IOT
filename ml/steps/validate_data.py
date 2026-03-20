@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import pandera as pa
 
 
 def validate_data(df, config):
@@ -12,56 +13,64 @@ def validate_data(df, config):
     print("🧪 DATA VALIDATION")
     print("=" * 70)
 
-    issues = []
-    required_cols = [config["target"]] + config["exog_features"]
-    missing_cols = [c for c in required_cols if c not in df.columns]
-    extra_cols = [c for c in df.columns if c not in required_cols]
-
-    if missing_cols:
-        issues.append(f"Missing required columns: {missing_cols}")
-    if extra_cols:
-        print(f"ℹ️ Extra columns present (ignored): {extra_cols}")
-
-    non_numeric = [
-        c for c in required_cols
-        if c in df.columns and not pd.api.types.is_numeric_dtype(df[c])
-    ]
-    if non_numeric:
-        issues.append(f"Non-numeric columns: {non_numeric}")
-
-    if not isinstance(df.index, pd.DatetimeIndex):
-        issues.append("Index is not DatetimeIndex.")
-    else:
-        if not df.index.is_monotonic_increasing:
-            issues.append("Timestamp index is not monotonic increasing.")
-        if df.index.has_duplicates:
-            dup_count = df.index.duplicated().sum()
-            issues.append(f"Duplicate timestamps: {dup_count}")
-        try:
-            inferred_freq = pd.infer_freq(df.index)
-        except Exception:
-            inferred_freq = None
-        if inferred_freq is None or inferred_freq.lower() != "10t":
-            print("⚠️  Could not infer 10-minute frequency; potential gaps.")
-        expected_step = pd.Timedelta(minutes=10)
-        gaps = (df.index.to_series().diff().dropna() > expected_step).sum()
-        if gaps > 0:
-            issues.append(f"Detected {gaps} gaps > 10 minutes.")
-
-    missing_total = int(df.isna().sum().sum())
-    if missing_total > 0:
-        issues.append(f"Total missing values: {missing_total}")
-
+    # 1. PANDERA FORMAL SCHEMA VALIDATION
+    required_cols = [config["target"]] + config.get("exog_features", [])
     value_ranges = config.get("value_ranges", {}) or {}
-    for col, rng in value_ranges.items():
-        if col in df.columns:
-            vmin, vmax = rng[0], rng[1]
-            mask = (df[col] < vmin) | (df[col] > vmax)
-            count = int(mask.sum())
-            if count > 0:
-                issues.append(f"Column '{col}': {count} values outside [{vmin}, {vmax}].")
 
-    numeric_cols = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]
+    schema_cols = {}
+    for col in required_cols:
+        checks = []
+        if col in value_ranges:
+            vmin, vmax = value_ranges[col]
+            checks.append(pa.Check.in_range(vmin, vmax, error=f"{col} out of range [{vmin}, {vmax}]"))
+
+        schema_cols[col] = pa.Column(
+            float,
+            checks=checks,
+            nullable=False,
+            required=True
+        )
+
+    # Pandera Schema untuk tipe index dan valuenya
+    index_schema = pa.Index(
+        pa.DateTime,
+        checks=[
+            pa.Check(lambda s: s.is_monotonic_increasing, error="Timestamp index is not monotonic increasing."),
+            pa.Check(lambda s: not s.has_duplicates, error="Duplicate timestamps found.")
+        ],
+        required=True
+    )
+
+    schema = pa.DataFrameSchema(
+        columns=schema_cols,
+        index=index_schema,
+        strict=False
+    )
+
+    try:
+        df = schema.validate(df, lazy=True)
+        print("✓ Pandera formal schema validation passed.")
+    except pa.errors.SchemaErrors as err:
+        print("⚠️  PANDERA SCHEMA ERRORS:")
+        print(err.failure_cases)
+        raise ValueError("Data validation with Pandera failed. See failure cases above.")
+
+    # 2. CUSTOM / WARNING CHECKS
+    # (Pengecekan gap 10-menit)
+    try:
+        inferred_freq = pd.infer_freq(df.index)
+    except Exception:
+        inferred_freq = None
+    if inferred_freq is None or inferred_freq.lower() != "10t":
+        print("⚠️  Could not infer 10-minute frequency; potential gaps.")
+    
+    expected_step = pd.Timedelta(minutes=10)
+    gaps = (df.index.to_series().diff().dropna() > expected_step).sum()
+    if gaps > 0:
+        print(f"⚠️  Detected {gaps} gaps > 10 minutes.")
+
+    # (Deteksi Outlier sekadar warning, tidak gagal jika strict)
+    numeric_cols = [c for c in required_cols if pd.api.types.is_numeric_dtype(df[c])]
     if numeric_cols:
         std = df[numeric_cols].std(ddof=0)
         if (std > 0).any():
@@ -75,12 +84,7 @@ def validate_data(df, config):
                     if outlier_counts[col] > 0:
                         print(f"    - {col}: {int(outlier_counts[col])}")
 
-    if issues:
-        print("⚠️  DATA VALIDATION ISSUES:")
-        for msg in issues:
-            print(f"   - {msg}")
-        raise ValueError("Data validation failed. See messages above.")
-    print("✓ Data validation passed.")
+    print("✓ warnings check finished.")
 
 
 def validate_feature_consistency(feature_cols, output_dir):

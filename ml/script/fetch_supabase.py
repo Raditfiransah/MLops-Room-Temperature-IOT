@@ -7,6 +7,31 @@ from datetime import datetime
 
 load_dotenv()
 
+def fetch_all_data(supabase, table_name: str) -> list:
+    all_data = []
+    page_size = 1000
+    offset = 0
+
+    while True:
+        response = (
+            supabase.table(table_name)
+            .select("*")
+            .order("recorded_at", desc=False)
+            .range(offset, offset + page_size - 1)
+            .execute()
+        )
+        batch = response.data
+        all_data.extend(batch)
+
+        print(f"  Fetched {offset + len(batch)} rows so far...")
+
+        if len(batch) < page_size:
+            break  # Tidak ada data lagi
+
+        offset += page_size
+
+    return all_data
+
 def fetch_data():
     # Connect ke Supabase
     supabase = create_client(
@@ -16,15 +41,9 @@ def fetch_data():
 
     print("Fetching data dari Supabase...")
 
-    # Ambil semua data dari tabel
-    response = (
-        supabase.table("sensor_logs_suhu")
-        .select("*")
-        .order("recorded_at", desc=False)
-        .execute()
-    )
-
-    df = pd.DataFrame(response.data)
+    # Ambil semua data dengan pagination
+    raw_data = fetch_all_data(supabase, "sensor_logs_suhu")
+    df = pd.DataFrame(raw_data)
 
     os.makedirs("data/raw/snapshots", exist_ok=True)
 
@@ -35,7 +54,7 @@ def fetch_data():
     timestamp = datetime.now().strftime("%Y%m%d")
     df.to_csv(f"data/raw/snapshots/sensor_logs_suhu_{timestamp}.csv", index=False)
 
-    print(f"Saved {len(df)} rows")
+    print(f"✅ Saved {len(df)} rows total")
 
 if __name__ == "__main__":
     fetch_data()
