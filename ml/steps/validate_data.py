@@ -31,14 +31,12 @@ def validate_data(df, config):
             required=True
         )
 
-    # Pandera Schema untuk tipe index dan valuenya
     index_schema = pa.Index(
-        pa.DateTime,
+        "datetime64[ns, UTC]",
         checks=[
             pa.Check(lambda s: s.is_monotonic_increasing, error="Timestamp index is not monotonic increasing."),
-            pa.Check(lambda s: not s.has_duplicates, error="Duplicate timestamps found.")
-        ],
-        required=True
+            pa.Check(lambda s: s.is_unique, error="Duplicate timestamps found.")
+        ]
     )
 
     schema = pa.DataFrameSchema(
