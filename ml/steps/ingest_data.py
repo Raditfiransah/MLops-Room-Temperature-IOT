@@ -26,7 +26,9 @@ def load_data(config):
             fetch_from_supabase()
             print("✓ Supabase fetch completed.")
         except Exception as e:
-            print(f"⚠️  Failed to fetch from Supabase, falling back to existing CSV: {e}")
+            print(
+                f"⚠️  Failed to fetch from Supabase, falling back to existing CSV: {e}"
+            )
     else:
         print("ℹ️ Supabase fetcher not available, using existing CSV.")
 
@@ -38,7 +40,9 @@ def load_data(config):
     df = df.set_index("recorded_at")
     df = df.sort_index()
 
-    df = df.resample("10min").mean().ffill()
+    df = df.resample("10min").mean()
+    # Apply seasonal interpolation to fill missing values
+    df = df.interpolate(method="time", limit_direction="both")
     print(f"✓ Resampled to 10-min intervals: {len(df)} rows")
 
     cols = [config["target"]] + config["exog_features"]
